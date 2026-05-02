@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neocom MMORPG</title>
+    <link href="https://fonts.googleapis.com/css2?family=MedievalSharp&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'MedievalSharp', cursive;
+            color: #fff;
+            background-color: #000;
+        }
+        #gameCanvas {
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 0;
+        }
+        #uiOverlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* General UI Frame Styling */
+        .ui-frame {
+            border: 2px solid #FFD700;
+            background: 
+                linear-gradient(135deg, rgba(50, 50, 50, 0.9) 0%, rgba(20, 20, 20, 0.9) 100%),
+                url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAJklEQVQYV2NkYGD4z8DAwMgAAkYGBgYmBiYGBgYGBgYGBgAAADsQAAGgq1eFAAAAAElFTkSuQmCC');
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5), inset 0 0 5px rgba(255, 215, 0, 0.2);
+            padding: 5px;
+            position: relative;
+            pointer-events: auto;
+        }
+
+        /* Top-Left: Stat Bars */
+        #statBars {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            width: 250px;
+        }
+        .stat-bar-container {
+            margin-bottom: 8px;
+            height: 25px;
+            position: relative;
+        }
+        .stat-bar-label {
+            position: absolute;
+            left: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.85em;
+            text-shadow: 1px 1px 2px #000;
+            z-index: 2;
+            color: #FFD700;
+        }
+        .stat-bar-value {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.85em;
+            text-shadow: 1px 1px 2px #000;
+            z-index: 2;
+            color: #fff;
+        }
+        .stat-bar-fill {
+            height: 100%;
+            width: 0%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            border-radius: 2px;
+            transition: width 0.4s ease-out;
+            background: linear-gradient(to right, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0) 100%);
+            box-shadow: 0 0 5px rgba(255, 255, 255, 0.5);
+        }
+        .stat-bar-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.6);
+            border-radius: 2px;
+            overflow: hidden;
+            border: 1px solid #FFD700;
+        }
+        #streetCreditsBar .stat-bar-fill { background: linear-gradient(to right, #FFD700, #FFA500); }
+        #honorPointsBar .stat-bar-fill { background: linear-gradient(to right, #FF0000, #B22222); }
+        #talentPointsBar .stat-bar-fill { background: linear-gradient(to right, #0000FF, #00008B); }
+        #utilityPointsBar .stat-bar-fill { background: linear-gradient(to right, #FFA500, #FF8C00); }
+
+        /* Top-Right: Minimap */
+        #minimapContainer {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 200px;
+            height: 200px;
+        }
+        #minimapCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            border: 1px solid #FFD700;
+        }
+
+        /* Bottom-Left: Console */
+        #consoleContainer {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            width: 400px;
+            height: 200px;
+            display: flex;
+            flex-direction: column;
+        }
+        #chatMessages {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 8px;
+            border-bottom: 1px solid #FFD700;
+            background-color: rgba(0, 0, 0, 0.7);
+            font-size: 0.8em;
+            line-height: 1.4;
+        }
+        #chatMessages::-webkit-scrollbar {
+            width: 8px;
+        }
+        #chatMessages::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.5);
+        }
+        #chatMessages::-webkit-scrollbar-thumb {
+            background: #FFD700;
+            border-radius: 4px;
+        }
+        #chatInput {
+            width: calc(100% - 10px);
+            padding: 8px 5px;
+            border: none;
+            background-color: rgba(0, 0, 0, 0.8);
+            color: #fff;
+            font-family: 'MedievalSharp', cursive;
+            outline: none;
+            pointer-events: auto;
+            border-top: 1px solid #FFD700;
+        }
+        #chatInput::placeholder {
+            color: #888;
+        }
+
+        /* Bottom-Right: Action Buttons */
+        #actionButtons {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            display: flex;
+            gap: 10px;
+        }
+        .action-button {
+            width: 60px;
+            height: 60px;
+            font-size: 2em;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            background: 
+                linear-gradient(135deg, rgba(50, 50, 50, 0.9) 0%, rgba(20, 20, 20, 0.9) 100%),
+                url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAJklEQVQYV2NkYGD4z8DAwMgAAkYGBgYmBiYGBgYGBgYGBgAAADsQAAGgq1eFAAAAAElFTkSuQmCC');
+            border: 2px solid #FFD700;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+            pointer-events: auto;
+            transition: box-shadow 0.2s ease-in-out, transform 0.1s ease-in-out;
+        }
+        .action-button:hover {
+            box-shadow: 0 0 20px 5px rgba(255, 215, 0, 0.8);
+            transform: scale(1.05);
+        }
+        .action-button:active {
+            transform: scale(0.95);
+        }
+
+        /* Inventory Panel */
+        #inventoryPanel {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 370px;
+            height: 280px;
+            padding: 15px;
+            box-sizing: border-box;
+            pointer-events: auto;
+        }
+        #inventoryPanelTitle {
+            font-size: 1.2em;
+            text-align: center;
+            margin-bottom: 12px;
+            color: #FFD700;
+            text-shadow: 1px 1px 2px #000;
+        }
+        #inventorySlots {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            grid-template-rows: repeat(2, 1fr);
+            gap: 6px;
+            width: 100%;
+            height: calc(100% - 50px);
+        }
+        .inventory-slot {
+            width: 100%;
+            aspect-ratio: 1;
+            background-color: rgba(0, 0, 0, 0.8);
+            border: 2px solid #FFD700;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.8em;
+            cursor: pointer;
+            position: relative;
+            transition: box-shadow 0.2s ease-in-out;
+        }
+        .inventory-slot:hover {
+            box-shadow: 0 0 8px 2px rgba(255, 215, 0, 0.6);
+        }
+        .inventory-slot.empty {
+            background: 
+                linear-gradient(135deg, rgba(30, 30, 30, 0.8) 0%, rgba(10, 10, 10, 0.8) 100%),
+                url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAJklEQVQYV2NkYGD4z8DAwMgAAkYGBgYmBiYGBgYGBgYGBgAAADsQAAGgq1eFAAAAAElFTkSuQmCC');
+            border: 1px dashed #666;
+        }
+        .close-button {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            width: 25px;
+            height: 25px;
+            background-color: #FF0000;
+            color: #fff;
+            border: 2px solid #FFD700;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            font-size: 0.9em;
+            font-weight: bold;
+            pointer-events: auto;
+            transition: background-color 0.2s ease-in-out;
+        }
+        .close-button:hover {
+            background-color: #B22222;
+        }
+
+        /* Tooltip */
+        .tooltip {
+            display: none;
+            position: absolute;
+            background-color: rgba(0, 0, 0, 0.95);
+            border: 2px solid #FFD700;
+            padding: 10px;
+            color: #fff;
+            font-size: 0.85em;
+            pointer-events: none;
+            z-index: 100;
+            min-width: 150px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.8);
+        }
+        .tooltip-title {
+            color: #FFD700;
+            font-weight: bold;
+            margin-bottom: 5px;
+            text-shadow: 1px 1px 2px #000;
+        }
+        .tooltip-description {
+            color: #ccc;
+            line-height: 1.3;
+        }
+
+        /* Attack Flash Animation */
+        @keyframes attackFlash {
+            0% { box-shadow: 0 0 0 rgba(255, 0, 0, 0); }
+            50% { box-shadow: 0 0 20px 10px rgba(255, 0, 0, 0.8); }
+            100% { box-shadow: 0 0 0 rgba(255, 0, 0, 0); }
+        }
+        .attack-flash {
+            animation: attackFlash 0.5s ease-out;
+        }
+
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    <div id="uiOverlay">
+        <!-- Top-Left: Stat Bars -->
+        <div id="statBars" class="ui-frame">
+            <div id="streetCreditsBar" class="stat-bar-container">
+                <div class="stat-bar-bg"></div>
+                <div class="stat-bar-fill"></div>
+                <span class="stat-bar-label">Street Credits</span>
+                <span class="stat-bar-value">0</span>
+            </div>
+            <div id="honorPointsBar" class="stat-bar-container">
+                <div class="stat-bar-bg"></div>
+                <div class="stat-bar-fill"></div>
+                <span class="stat-bar-label">Honor Points</span>
+                <span class="stat-bar-value">0</span>
+            </div>
+            <div id="talentPointsBar" class="stat-bar-container">
+                <div class="stat-bar-bg"></div>
+                <div class="stat-bar-fill"></div>
+                <span class="stat-bar-label">Talent Points</span>
+                <span class="stat-bar-value">0</span>
+            </div>
+            <div id="utilityPointsBar" class="stat-bar-container">
+                <div class="stat-bar-bg"></div>
+                <div class="stat-bar-fill"></div>
+                <span class="stat-bar-label">Utility Points</span>
+                <span class="stat-bar-value">0</span>
+            </div>
+        </div>
+
+        <!-- Top-Right: Minimap -->
+        <div id="minimapContainer" class="ui-frame">
+            <canvas id="minimapCanvas"></canvas>
+        </div>
+
+        <!-- Bottom-Left: Console -->
+        <div id="consoleContainer" class="ui-frame">
+            <div id="chatMessages"></div>
+            <input type="text" id="chatInput" placeholder="Type /help for commands...">
+        </div>
+
+        <!-- Bottom-Right: Action Buttons -->
+        <div id="actionButtons">
+            <div class="action-button ui-frame" id="backpackButton" data-backpack-type="armor">🎒</div>
+            <div class="action-button ui-frame" id="wardrobeButton" data-backpack-type="crafting">👔</div>
+            <div class="action-button ui-frame" id="medalButton" data-backpack-type="objects">🎖️</div>
+        </div>
+
+        <!-- Inventory Panel -->
+        <div id="inventoryPanel" class="ui-frame">
+            <div id="inventoryPanelTitle"></div>
+            <div id="inventorySlots"></div>
+            <div class="close-button">X</div>
+        </div>
+
+        <!-- Tooltip -->
+        <div id="tooltip" class="tooltip">
+            <div class="tooltip-title"></div>
+            <div class="tooltip-description"></div>
+        </div>
+
+    </div>
+
+    <script>
+        const WS_URL = `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}`;
+        const gameCanvas = document.getElementById('gameCanvas');
+        const ctx = gameCanvas.getContext('2d');
+        const minimapCanvas = document.getElementById('minimapCanvas');
+        const minimapCtx = minimapCanvas.getContext('2d');
+        const chatInput = document.getElementById('chatInput');
+        const chatMessages = document.getElementById('chatMessages');
+        const inventoryPanel = document.getElementById('inventoryPanel');
+        const inventoryPanelTitle = document.getElementById('inventoryPanelTitle');
+        const inventorySlots = document.getElementById('inventorySlots');
+        const tooltip = document.getElementById('tooltip');
+        const tooltipTitle = tooltip.querySelector('.tooltip-title');
+        const tooltipDescription = tooltip.querySelector('.tooltip-description');
+
+        let ws;
+        let localPlayer = null;
+        let allPlayers = new Map();
+        let worldItems = [];
+        let currentBackpackType = null;
+        let gameStartTime = null;
+        let zoomLevel = 0.5; // Start zoomed out
+
+        // Game settings
+        const TILE_WIDTH = 64;
+        const TILE_HEIGHT = 32;
+        const PLAYER_SIZE = 40;
+        const ITEM_SIZE = 24;
+        const CAMERA_SPEED = 0.08;
+        const MOVEMENT_SPEED = 5;
+        const ATTACK_RANGE = 100;
+        const PICKUP_RANGE = 80;
+        const WORLD_WIDTH = 2000;
+        const WORLD_HEIGHT = 2000;
+
+        let cameraX = 0;
+        let cameraY = 0;
+        let targetZoom = 1;
+
+        // Isometric conversion
+        function worldToIsometric(x, y) {
+            return {
+                x: (x - y) * (TILE_WIDTH / 2),
+                y: (x + y) * (TILE_HEIGHT / 2)
+            };
+        }
+
+        // UI Functions
+        function updateStatBar(barId, label, currentValue, maxValue) {
+            const barContainer = document.getElementById(barId);
+            const fill = barContainer.querySelector('.stat-bar-fill');
+            const valueSpan = barContainer.querySelector('.stat-bar-value');
+
+            const percentage = Math.min((currentValue / maxValue) * 100, 100);
+            fill.style.width = `${percentage}%`;
+            valueSpan.textContent = currentValue;
+            barContainer.querySelector('.stat-bar-label').textContent = label;
+        }
+
+        function updateAllStatBars() {
+            if (localPlayer && localPlayer.stats) {
+                updateStatBar('streetCreditsBar', 'Street Credits', localPlayer.stats.streetCredits, 5000);
+                updateStatBar('honorPointsBar', 'Honor Points', localPlayer.stats.honorPoints, 1000);
+                updateStatBar('talentPointsBar', 'Talent Points', localPlayer.stats.talentPoints, 500);
+                updateStatBar('utilityPointsBar', 'Utility Points', localPlayer.stats.utilityPoints, 200);
+            }
+        }
+
+        function addChatMessage(message, playerId = null, isSystem = false) {
+            const msgElement = document.createElement('div');
+            if (playerId) {
+                msgElement.textContent = `[${playerId}] ${message}`;
+                msgElement.style.color = '#FFD700';
+            } else if (isSystem) {
+                msgElement.textContent = `>> ${message}`;
+                msgElement.style.color = '#00FF00';
+            } else {
+                msgElement.textContent = message;
+                msgElement.style.color = '#ccc';
+            }
+            chatMessages.appendChild(msgElement);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function openInventory(backpackType) {
+            currentBackpackType = backpackType;
+            const titles = { armor: 'Armor & Weapons', crafting: 'Crafting Materials', objects: 'Crafted Objects' };
+            inventoryPanelTitle.textContent = titles[backpackType];
+            inventorySlots.innerHTML = '';
+
+            const backpack = localPlayer.backpacks[backpackType];
+            for (let i = 0; i < 10; i++) {
+                const slot = document.createElement('div');
+                slot.classList.add('inventory-slot');
+                slot.dataset.slotIndex = i;
+
+                const item = backpack[i];
+                if (item) {
+                    slot.textContent = item.icon;
+                    slot.dataset.itemName = item.name;
+                    slot.dataset.itemDescription = item.description;
+                    slot.dataset.itemType = item.type;
+                    slot.addEventListener('contextmenu', (e) => {
+                        e.preventDefault();
+                        sendWebSocketMessage({ type: 'use', payload: { slotIndex: i, backpackType: backpackType } });
+                        addChatMessage(`Used ${item.name}.`, null, true);
+                    });
+                    slot.addEventListener('mouseover', (e) => {
+                        tooltipTitle.textContent = item.name;
+                        tooltipDescription.textContent = item.description;
+                        tooltip.style.display = 'block';
+                        tooltip.style.left = `${e.clientX + 10}px`;
+                        tooltip.style.top = `${e.clientY + 10}px`;
+                    });
+                    slot.addEventListener('mouseout', () => {
+                        tooltip.style.display = 'none';
+                    });
+                } else {
+                    slot.classList.add('empty');
+                }
+                inventorySlots.appendChild(slot);
+            }
+            inventoryPanel.style.display = 'block';
+        }
+
+        function closeInventory() {
+            inventoryPanel.style.display = 'none';
+            currentBackpackType = null;
+        }
+
+        // WebSocket
+        function connectWebSocket() {
+            ws = new WebSocket(WS_URL);
+
+            ws.onopen = () => {
+                addChatMessage('Connected to Neocom server.', null, true);
+                gameStartTime = Date.now();
+            };
+
+            ws.onmessage = event => {
+                const msg = JSON.parse(event.data);
+                switch (msg.type) {
+                    case 'init':
+                        localPlayer = msg.player;
+                        msg.allPlayers.forEach(p => allPlayers.set(p.id, p));
+                        worldItems = msg.worldItems;
+                        addChatMessage(`Welcome, Player ${localPlayer.id}!`, null, true);
+                        updateAllStatBars();
+                        cameraX = localPlayer.position.x;
+                        cameraY = localPlayer.position.y;
+                        targetZoom = 1;
+                        requestAnimationFrame(gameLoop);
+                        break;
+                    case 'playerConnected':
+                        allPlayers.set(msg.player.id, msg.player);
+                        addChatMessage(`Player ${msg.player.id} joined the realm.`, null, true);
+                        break;
+                    case 'playerDisconnected':
+                        allPlayers.delete(msg.playerId);
+                        addChatMessage(`Player ${msg.playerId} left the realm.`, null, true);
+                        break;
+                    case 'playerMoved':
+                        const movedPlayer = allPlayers.get(msg.player.id);
+                        if (movedPlayer) {
+                            movedPlayer.targetPosition = msg.player.position;
+                        }
+                        break;
+                    case 'playerAttacked':
+                        addChatMessage(`Player ${msg.attackerId} attacked Player ${msg.targetId}!`, null, true);
+                        const targetPlayer = allPlayers.get(msg.targetId);
+                        if (targetPlayer) {
+                            targetPlayer.isAttacked = true;
+                            setTimeout(() => { targetPlayer.isAttacked = false; }, 500);
+                        }
+                        break;
+                    case 'itemPickedUp':
+                        if (msg.playerId === localPlayer.id) {
+                            localPlayer.backpacks[msg.backpackType][msg.slotIndex] = msg.item;
+                            if (currentBackpackType === msg.backpackType) {
+                                openInventory(currentBackpackType);
+                            }
+                        }
+                        worldItems = worldItems.filter(item => item.id !== msg.itemId);
+                        addChatMessage(`Player ${msg.playerId} picked up ${msg.item.name}.`, null, true);
+                        break;
+                    case 'itemUsed':
+                        addChatMessage(`Player ${msg.playerId} used ${msg.item.name}.`, null, true);
+                        if (msg.playerId === localPlayer.id) {
+                            localPlayer.backpacks[msg.backpackType][msg.slotIndex] = null;
+                            if (currentBackpackType === msg.backpackType) {
+                                openInventory(currentBackpackType);
+                            }
+                        }
+                        break;
+                    case 'chatMessage':
+                        addChatMessage(msg.message, msg.playerId);
+                        break;
+                    case 'error':
+                        addChatMessage(`Error: ${msg.message}`, null, true);
+                        break;
+                }
+            };
+
+            ws.onclose = () => {
+                addChatMessage('Disconnected. Reconnecting in 3 seconds...', null, true);
+                setTimeout(connectWebSocket, 3000);
+            };
+
+            ws.onerror = err => {
+                console.error('WebSocket error:', err);
+                addChatMessage('Connection error.', null, true);
+            };
+        }
+
+        function sendWebSocketMessage(message) {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify(message));
+            }
+        }
+
+        // Rendering
+        function resizeCanvas() {
+            gameCanvas.width = window.innerWidth;
+            gameCanvas.height = window.innerHeight;
+            minimapCanvas.width = 200;
+            minimapCanvas.height = 200;
+        }
+
+        function drawIsometricGrid() {
+            const gridSize = TILE_WIDTH;
+            const startX = Math.floor(cameraX / gridSize) * gridSize - gridSize * 2;
+            const startY = Math.floor(cameraY / gridSize) * gridSize - gridSize * 2;
+
+            for (let x = startX; x < cameraX + gameCanvas.width / (2 * zoomLevel); x += gridSize) {
+                for (let y = startY; y < cameraY + gameCanvas.height / (2 * zoomLevel); y += gridSize) {
+                    const iso = worldToIsometric(x - cameraX, y - cameraY);
+                    const screenX = gameCanvas.width / 2 + iso.x * zoomLevel;
+                    const screenY = gameCanvas.height / 2 + iso.y * zoomLevel;
+
+                    const tileColor = ((Math.floor(x / gridSize) + Math.floor(y / gridSize)) % 2 === 0) ? '#1a1a1a' : '#0f0f0f';
+                    ctx.fillStyle = tileColor;
+                    ctx.beginPath();
+                    ctx.moveTo(screenX, screenY + TILE_HEIGHT / 2 * zoomLevel);
+                    ctx.lineTo(screenX + TILE_WIDTH / 2 * zoomLevel, screenY);
+                    ctx.lineTo(screenX + TILE_WIDTH * zoomLevel, screenY + TILE_HEIGHT / 2 * zoomLevel);
+                    ctx.lineTo(screenX + TILE_WIDTH / 2 * zoomLevel, screenY + TILE_HEIGHT * zoomLevel);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.strokeStyle = 'rgba(0, 255, 255, 0.2)';
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                }
+            }
+        }
+
+        function drawPlayer(player, isLocal = false) {
+            const isoPos = worldToIsometric(player.position.x - cameraX, player.position.y - cameraY);
+            const screenX = gameCanvas.width / 2 + isoPos.x * zoomLevel;
+            const screenY = gameCanvas.height / 2 + isoPos.y * zoomLevel;
+
+            // Player body
+            ctx.fillStyle = player.color;
+            ctx.beginPath();
+            ctx.ellipse(screenX, screenY, PLAYER_SIZE / 2 * zoomLevel, PLAYER_SIZE / 4 * zoomLevel, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Outline
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2 * zoomLevel;
+            ctx.stroke();
+
+            // Local player highlight
+            if (isLocal) {
+                ctx.strokeStyle = '#FFD700';
+                ctx.lineWidth = 3 * zoomLevel;
+                ctx.stroke();
+            }
+
+            // Attack flash
+            if (player.isAttacked) {
+                ctx.strokeStyle = 'rgba(255, 0, 0, 0.8)';
+                ctx.lineWidth = 4 * zoomLevel;
+                ctx.stroke();
+            }
+
+            // Player ID
+            ctx.fillStyle = '#fff';
+            ctx.font = `${12 * zoomLevel}px Arial`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText(player.id, screenX, screenY - PLAYER_SIZE / 2 * zoomLevel - 5);
+        }
+
+        function drawWorldItem(item) {
+            const isoPos = worldToIsometric(item.position.x - cameraX, item.position.y - cameraY);
+            const screenX = gameCanvas.width / 2 + isoPos.x * zoomLevel;
+            const screenY = gameCanvas.height / 2 + isoPos.y * zoomLevel;
+
+            ctx.font = `${ITEM_SIZE * zoomLevel}px Arial`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(item.icon, screenX, screenY);
+
+            // Glow effect
+            ctx.shadowBlur = 15 * zoomLevel;
+            ctx.shadowColor = 'rgba(0, 255, 255, 0.8)';
+            ctx.fillText(item.icon, screenX, screenY);
+            ctx.shadowBlur = 0;
+        }
+
+        function drawMinimap() {
+            minimapCtx.clearRect(0, 0, minimapCanvas.width, minimapCanvas.height);
+            minimapCtx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+            minimapCtx.fillRect(0, 0, minimapCanvas.width, minimapCanvas.height);
+
+            const scale = minimapCanvas.width / WORLD_WIDTH;
+
+            // Draw world items
+            worldItems.forEach(item => {
+                minimapCtx.fillStyle = 'rgba(0, 255, 255, 0.7)';
+                minimapCtx.beginPath();
+                minimapCtx.arc(item.position.x * scale, item.position.y * scale, 2, 0, Math.PI * 2);
+                minimapCtx.fill();
+            });
+
+            // Draw other players
+            allPlayers.forEach(player => {
+                if (player.id !== localPlayer.id) {
+                    minimapCtx.fillStyle = player.color;
+                    minimapCtx.beginPath();
+                    minimapCtx.arc(player.position.x * scale, player.position.y * scale, 3, 0, Math.PI * 2);
+                    minimapCtx.fill();
+                }
+            });
+
+            // Draw local player
+            if (localPlayer) {
+                minimapCtx.fillStyle = '#FFD700';
+                minimapCtx.beginPath();
+                minimapCtx.arc(localPlayer.position.x * scale, localPlayer.position.y * scale, 4, 0, Math.PI * 2);
+                minimapCtx.fill();
+            }
+
+            // Border
+            minimapCtx.strokeStyle = '#FFD700';
+            minimapCtx.lineWidth = 2;
+            minimapCtx.strokeRect(0, 0, minimapCanvas.width, minimapCanvas.height);
+        }
+
+        function gameLoop() {
+            if (!localPlayer) {
+                requestAnimationFrame(gameLoop);
+                return;
+            }
+
+            // Smooth camera follow
+            cameraX += (localPlayer.position.x - cameraX) * CAMERA_SPEED;
+            cameraY += (localPlayer.position.y - cameraY) * CAMERA_SPEED;
+
+            // Smooth zoom
+            zoomLevel += (targetZoom - zoomLevel) * 0.05;
+
+            ctx.clearRect(0, 0, gameCanvas.width, gameCanvas.height);
+
+            // Draw background
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
+
+            // Draw grid
+            drawIsometricGrid();
+
+            // Draw world items
+            worldItems.forEach(drawWorldItem);
+
+            // Draw players
+            allPlayers.forEach(player => {
+                if (player.targetPosition) {
+                    player.position.x += (player.targetPosition.x - player.position.x) * 0.1;
+                    player.position.y += (player.targetPosition.y - player.position.y) * 0.1;
+                    if (Math.abs(player.targetPosition.x - player.position.x) < 1 && Math.abs(player.targetPosition.y - player.position.y) < 1) {
+                        player.position.x = player.targetPosition.x;
+                        player.position.y = player.targetPosition.y;
+                        player.targetPosition = null;
+                    }
+                }
+                drawPlayer(player, player.id === localPlayer.id);
+            });
+
+            drawMinimap();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Event Listeners
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        gameCanvas.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            if (!localPlayer) return;
+
+            const rect = gameCanvas.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            const clickY = e.clientY - rect.top;
+
+            const worldClickX = clickX / zoomLevel - gameCanvas.width / 2 / zoomLevel + cameraX;
+            const worldClickY = clickY / zoomLevel - gameCanvas.height / 2 / zoomLevel + cameraY;
+
+            sendWebSocketMessage({ type: 'move', payload: { x: worldClickX, y: worldClickY } });
+            localPlayer.targetPosition = { x: worldClickX, y: worldClickY };
+        });
+
+        gameCanvas.addEventListener('click', (e) => {
+            if (!localPlayer) return;
+
+            const rect = gameCanvas.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            const clickY = e.clientY - rect.top;
+
+            // Check for player click (attack)
+            let clickedPlayer = null;
+            for (const [id, player] of allPlayers.entries()) {
+                if (id === localPlayer.id) continue;
+                const isoPos = worldToIsometric(player.position.x - cameraX, player.position.y - cameraY);
+                const screenX = gameCanvas.width / 2 + isoPos.x * zoomLevel;
+                const screenY = gameCanvas.height / 2 + isoPos.y * zoomLevel;
+
+                const dist = Math.sqrt(Math.pow(clickX - screenX, 2) + Math.pow(clickY - screenY, 2));
+                if (dist < PLAYER_SIZE / 2 * zoomLevel) {
+                    clickedPlayer = player;
+                    break;
+                }
+            }
+
+            if (clickedPlayer) {
+                sendWebSocketMessage({ type: 'attack', payload: { targetId: clickedPlayer.id } });
+                addChatMessage(`Attacked Player ${clickedPlayer.id}!`, null, true);
+                return;
+            }
+
+            // Check for world item click (pickup)
+            let clickedItem = null;
+            for (const item of worldItems) {
+                const isoPos = worldToIsometric(item.position.x - cameraX, item.position.y - cameraY);
+                const screenX = gameCanvas.width / 2 + isoPos.x * zoomLevel;
+                const screenY = gameCanvas.height / 2 + isoPos.y * zoomLevel;
+
+                const dist = Math.sqrt(Math.pow(clickX - screenX, 2) + Math.pow(clickY - screenY, 2));
+                if (dist < PICKUP_RANGE * zoomLevel) {
+                    clickedItem = item;
+                    break;
+                }
+            }
+
+            if (clickedItem) {
+                sendWebSocketMessage({ type: 'pickup', payload: { itemId: clickedItem.id } });
+                addChatMessage(`Attempting to pick up ${clickedItem.name}...`, null, true);
+                return;
+            }
+        });
+
+        gameCanvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const zoomSpeed = 0.1;
+            if (e.deltaY < 0) {
+                targetZoom = Math.min(targetZoom + zoomSpeed, 2);
+            } else {
+                targetZoom = Math.max(targetZoom - zoomSpeed, 0.5);
+            }
+        });
+
+        chatInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const message = chatInput.value.trim();
+                if (message) {
+                    if (message.startsWith('/')) {
+                        const parts = message.split(' ');
+                        const command = parts[0];
+                        const args = parts.slice(1);
+                        handleCommand(command, args);
+                    } else {
+                        sendWebSocketMessage({ type: 'chat', payload: { message: message } });
+                    }
+                    chatInput.value = '';
+                }
+                chatInput.blur();
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !chatInput.matches(':focus')) {
+                chatInput.focus();
+                e.preventDefault();
+            } else if (e.ctrlKey && e.key === 'Enter') {
+                const message = chatInput.value.trim();
+                if (message) {
+                    sendWebSocketMessage({ type: 'chat', payload: { message: message } });
+                    chatInput.value = '';
+                }
+                chatInput.blur();
+            }
+        });
+
+        function handleCommand(command, args) {
+            switch (command) {
+                case '/help':
+                    addChatMessage('Commands: /help, /say [message], /stats', null, true);
+                    break;
+                case '/say':
+                    sendWebSocketMessage({ type: 'chat', payload: { message: args.join(' ') } });
+                    break;
+                case '/stats':
+                    if (localPlayer) {
+                        addChatMessage(`Stats: SC=${localPlayer.stats.streetCredits} HP=${localPlayer.stats.honorPoints} TP=${localPlayer.stats.talentPoints} UP=${localPlayer.stats.utilityPoints}`, null, true);
+                    }
+                    break;
+                default:
+                    addChatMessage(`Unknown command: ${command}`, null, true);
+            }
+        }
+
+        document.getElementById('backpackButton').addEventListener('click', () => openInventory('armor'));
+        document.getElementById('wardrobeButton').addEventListener('click', () => openInventory('crafting'));
+        document.getElementById('medalButton').addEventListener('click', () => openInventory('objects'));
+        inventoryPanel.querySelector('.close-button').addEventListener('click', closeInventory);
+
+        connectWebSocket();
+
+    </script>
+</body>
+</html>
